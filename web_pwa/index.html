@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <title>Casio ECR • BLE</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #F2F2F7;
+      --surface: #FFFFFF;
+      --surface-2: #E5E5EA;
+      --text: #000000;
+      --muted: #6C6C70;
+      --sep: rgba(60, 60, 67, 0.14);
+      --accent: #0A84FF;
+      --green: #1E7E34;
+      --red: #C81E1E;
+      --warn: #9A4D00;
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --surface: #1C1C1E;
+        --surface-2: #2C2C2E;
+        --text: #FFFFFF;
+        --muted: #98989D;
+        --sep: rgba(84, 84, 88, 0.45);
+        --accent: #0A84FF;
+        --green: #30D158;
+        --red: #FF453A;
+        --warn: #FF9F0A;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      padding:
+        max(20px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(32px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 2px 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 0.5px solid var(--sep);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .status-badge.connected { color: var(--green); }
+    .status-badge.connected .dot { background: var(--green); }
+    .status-badge.connecting { color: var(--warn); }
+    .status-badge.connecting .dot { background: var(--warn); }
+    .status-badge.error { color: var(--red); }
+    .status-badge.error .dot { background: var(--red); }
+
+    .alert {
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--surface);
+      border: 0.5px solid var(--sep);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.4;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .alert.show { display: flex; }
+    .alert.warn { color: var(--warn); }
+    .alert.error { color: var(--red); }
+    .alert.ok { color: var(--green); }
+
+    .hero-card {
+      background: var(--surface);
+      border: 0.5px solid var(--sep);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .hero-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 16px 0;
+    }
+
+    .hero-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .hero-updated {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-amount {
+      padding: 4px 16px 18px;
+      font-size: 34px;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5px;
+      background: var(--sep);
+      border-top: 0.5px solid var(--sep);
+    }
+
+    .metric-cell {
+      background: var(--surface);
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .metric-value {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.15s ease, background-color 0.15s ease;
+    }
+
+    button:active:not(:disabled) { transform: scale(0.985); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 52px;
+      padding: 14px 20px;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .btn-secondary-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      min-height: 50px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 0.5px solid var(--sep);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .btn-secondary:active:not(:disabled) { background: var(--surface-2); }
+
+    .btn-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .list-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+    }
+
+    .btn-clear {
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 4px 2px;
+      border-radius: 6px;
+    }
+
+    .inset-group {
+      background: var(--surface);
+      border: 0.5px solid var(--sep);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-item {
+      position: relative;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .history-item:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      left: 16px;
+      right: 0;
+      bottom: 0;
+      height: 0.5px;
+      background: var(--sep);
+    }
+
+    .history-main {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-date {
+      margin-top: 2px;
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-sub {
+      text-align: right;
+      font-size: 14px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-sub .history-qty {
+      margin-top: 2px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      padding: 22px 16px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button { transition: none; }
+      button:active:not(:disabled) { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <h1>Casio ECR • BLE</h1>
+        <p>SR-S720 / PCR-T276 / SR-S820</p>
+      </div>
+      <div id="statusBadge" class="status-badge">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="statusText">Disconnected</span>
+      </div>
+    </header>
+
+    <div id="alertBox" class="alert" role="alert"></div>
+
+    <section class="hero-card" aria-label="Sales Summary">
+      <div class="hero-header">
+        <span class="hero-label">Gross Sales</span>
+        <span id="lastUpdated" class="hero-updated">No reading yet</span>
+      </div>
+      <div id="salesContainer">
+        <div class="hero-amount">—</div>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button id="btnReadSales" class="btn-primary" type="button">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3v18h18" />
+          <path d="M18 17V9" />
+          <path d="M13 17V5" />
+          <path d="M8 17v-3" />
+        </svg>
+        <span>Read Sales</span>
+      </button>
+      <div class="btn-secondary-row">
+        <button id="btnConnect" class="btn-secondary" type="button">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m7 7 10 10-5 5V2l5 5L7 17" />
+          </svg>
+          <span id="btnConnectLabel">Connect ECR</span>
+        </button>
+        <button id="btnSyncTime" class="btn-secondary" type="button">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 15.5 14" />
+          </svg>
+          <span>Sync Clock</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="list-section" aria-label="Recent Readings">
+      <div class="section-header">
+        <h2 class="section-title">Recent Readings</h2>
+        <button id="btnClearHistory" class="btn-clear" type="button">Clear</button>
+      </div>
+      <div class="inset-group">
+        <div id="historyList" class="history-list">
+          <div class="empty-state">No saved readings yet.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const SERVICE_UUID = '0179bbd0-5351-48b5-bf6d-2167639bc867';
+      const CHAR_UUID = '0179bbd1-5351-48b5-bf6d-2167639bc867';
+      const STORAGE_KEY = 'casio_ecr_ble_readings_v1';
+      const MAX_HISTORY = 15;
+
+      const STX_PACKET = new Uint8Array([0x04, 0x00, 0x06, 0x00, 0x81, 0x83]);
+      const EOT_PACKET = new Uint8Array([0x04, 0x00, 0x08, 0x00, 0x81, 0x8D]);
+      const ETX_PACKET = new Uint8Array([0x04, 0x00, 0x03, 0x00, 0x81, 0x86]);
+      const ACK_PACKET = new Uint8Array([0x04, 0x00, 0xF0, 0x00, 0x81, 0x75]);
+
+      let bleDevice = null;
+      let bleChar = null;
+      let rxBuffer = [];
+      let packetWaiters = [];
+      let isBusy = false;
+
+      const statusBadge = document.getElementById('statusBadge');
+      const statusText = document.getElementById('statusText');
+      const alertBox = document.getElementById('alertBox');
+      const btnConnect = document.getElementById('btnConnect');
+      const btnConnectLabel = document.getElementById('btnConnectLabel');
+      const btnReadSales = document.getElementById('btnReadSales');
+      const btnSyncTime = document.getElementById('btnSyncTime');
+      const salesContainer = document.getElementById('salesContainer');
+      const lastUpdated = document.getElementById('lastUpdated');
+      const historyList = document.getElementById('historyList');
+      const btnClearHistory = document.getElementById('btnClearHistory');
+
+      function setStatus(state, text) {
+        statusBadge.className = 'status-badge' + (state ? ' ' + state : '');
+        statusText.textContent = text;
+        const connected = state === 'connected';
+        btnConnectLabel.textContent = connected ? 'Disconnect' : 'Connect ECR';
+      }
+
+      function showAlert(type, message) {
+        alertBox.className = 'alert show ' + type;
+        alertBox.textContent = message;
+      }
+
+      function clearAlert() {
+        alertBox.className = 'alert';
+        alertBox.textContent = '';
+      }
+
+      function setWorking(working) {
+        isBusy = working;
+        btnReadSales.disabled = working;
+        btnSyncTime.disabled = working;
+        btnConnect.disabled = working;
+      }
+
+      function formatAmount(val) {
+        if (val === null || val === undefined || Number.isNaN(val)) return '—';
+        return Number(val).toLocaleString();
+      }
+
+      function formatDateTime(ts) {
+        return new Date(ts).toLocaleString(undefined, {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+
+      function checkBluetoothSupport() {
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (!navigator.bluetooth) {
+          if (isIOS) {
+            showAlert(
+              'warn',
+              'iOS Safari does not support Web Bluetooth. Use Google Chrome on Android, Windows, macOS, or Linux.'
+            );
+          } else {
+            showAlert(
+              'warn',
+              'Web Bluetooth is not available in this browser. Open this page in Chrome/Edge over HTTPS or localhost.'
+            );
+          }
+          return false;
+        }
+        return true;
+      }
+
+      function calcLrc(bytes) {
+        let lrc = 0;
+        for (let i = 0; i < bytes.length; i++) lrc ^= bytes[i];
+        return lrc & 0xFF;
+      }
+
+      function makeJobPacket(code, dataBytes) {
+        const payload = dataBytes || new Uint8Array(0);
+        const body = [
+          0x01, 0x00, 0x81, 0x6E, 0x3A, 0x4A,
+          code.charCodeAt(0), code.charCodeAt(1), code.charCodeAt(2), code.charCodeAt(3),
+          0x3A,
+          ...payload
+        ];
+        const len = body.length + 1;
+        const frame = [len & 0xFF, (len >> 8) & 0xFF, ...body];
+        frame.push(calcLrc(frame));
+        return new Uint8Array(frame);
+      }
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      async function sendChunked(packet) {
+        if (!bleChar) throw new Error('DISCONNECTED');
+        for (let i = 0; i < packet.length; i += 57) {
+          const chunk = packet.slice(i, i + 57);
+          if (typeof bleChar.writeValueWithoutResponse === 'function') {
+            await bleChar.writeValueWithoutResponse(chunk);
+          } else {
+            await bleChar.writeValue(chunk);
+          }
+          await sleep(50);
+        }
+      }
+
+      function onNotification(event) {
+        const dv = event.target.value;
+        for (let i = 0; i < dv.byteLength; i++) {
+          rxBuffer.push(dv.getUint8(i));
+        }
+        while (rxBuffer.length >= 2) {
+          const pktLen = rxBuffer[0] | (rxBuffer[1] << 8);
+          const totalLen = pktLen + 2;
+          if (rxBuffer.length < totalLen) break;
+          const pkt = new Uint8Array(rxBuffer.splice(0, totalLen));
+          if (packetWaiters.length > 0) {
+            const resolve = packetWaiters.shift();
+            resolve(pkt);
+          }
+        }
+      }
+
+      function waitForPacket(timeoutMs = 15000) {
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            const idx = packetWaiters.indexOf(onPkt);
+            if (idx !== -1) packetWaiters.splice(idx, 1);
+            reject(new Error('TIMEOUT'));
+          }, timeoutMs);
+
+          function onPkt(pkt) {
+            clearTimeout(timer);
+            resolve(pkt);
+          }
+          packetWaiters.push(onPkt);
+        });
+      }
+
+      function decodePacket(pkt) {
+        const type = pkt[2];
+        const seq = pkt[3];
+        const text = pkt[4];
+        const payload = pkt.slice(5, pkt.length - 1);
+        if (type === 0xF2) throw new Error('BUSY');
+        if (type === 0xF6) throw new Error('COMM_ERR');
+        return { type, seq, text, payload };
+      }
+
+      async function ensureConnected() {
+        if (bleDevice && bleDevice.gatt.connected && bleChar) {
+          return true;
+        }
+        if (!checkBluetoothSupport()) return false;
+
+        clearAlert();
+        setStatus('connecting', 'Scanning...');
+
+        try {
+          if (!bleDevice) {
+            bleDevice = await navigator.bluetooth.requestDevice({
+              filters: [{ namePrefix: 'EY' }, { namePrefix: 'CASIO' }],
+              optionalServices: [SERVICE_UUID]
+            });
+            bleDevice.addEventListener('gattserverdisconnected', () => {
+              bleChar = null;
+              rxBuffer = [];
+              setStatus('', 'Disconnected');
+            });
+          }
+
+          setStatus('connecting', 'Connecting...');
+          const server = await bleDevice.gatt.connect();
+          const service = await server.getPrimaryService(SERVICE_UUID);
+          bleChar = await service.getCharacteristic(CHAR_UUID);
+          await bleChar.startNotifications();
+          bleChar.removeEventListener('characteristicvaluechanged', onNotification);
+          bleChar.addEventListener('characteristicvaluechanged', onNotification);
+
+          setStatus('connected', 'Connected');
+          return true;
+        } catch (err) {
+          setStatus('error', 'Offline');
+          handleBleError(err);
+          return false;
+        }
+      }
+
+      function disconnect() {
+        if (bleDevice && bleDevice.gatt.connected) {
+          bleDevice.gatt.disconnect();
+        }
+        bleChar = null;
+        rxBuffer = [];
+        setStatus('', 'Disconnected');
+      }
+
+      function handleBleError(err) {
+        const msg = (err && err.message) ? err.message : String(err);
+        if (err && err.name === 'NotFoundError') {
+          showAlert('warn', 'No cash register selected. Ensure Bluetooth is enabled and the ECR is nearby.');
+        } else if (err && err.name === 'NotAllowedError') {
+          showAlert('warn', 'Bluetooth permission denied. Allow Bluetooth access in your browser.');
+        } else if ((err && err.name === 'NetworkError') || msg === 'DISCONNECTED') {
+          setStatus('error', 'Disconnected');
+          showAlert('error', 'Connection lost. Move closer to the register and try again.');
+        } else if (msg === 'BUSY') {
+          showAlert('warn', 'Register is busy (0xF2). Ensure the mode key is in REG and no sale is in progress.');
+        } else if (msg === 'TIMEOUT') {
+          showAlert('error', 'Register did not respond in time.');
+        } else if (msg === 'COMM_ERR') {
+          showAlert('error', 'Communication error (0xF6). Please retry.');
+        } else {
+          showAlert('error', 'Bluetooth error: ' + msg);
+        }
+      }
+
+      async function runJob(jobCode, dataBytes) {
+        rxBuffer = [];
+        packetWaiters = [];
+
+        await sendChunked(STX_PACKET);
+        const stxRes = decodePacket(await waitForPacket());
+        if (stxRes.type !== 0x07 && stxRes.type !== 0xF0) {
+          throw new Error('Unexpected STX response: 0x' + stxRes.type.toString(16));
+        }
+
+        await sendChunked(makeJobPacket(jobCode, dataBytes));
+        const res = decodePacket(await waitForPacket());
+        if (res.type === 0xF5) {
+          return res.payload;
+        }
+        if (res.type !== 0xF0) {
+          throw new Error('Unexpected job ' + jobCode + ' response: 0x' + res.type.toString(16));
+        }
+
+        await sendChunked(EOT_PACKET);
+        const eotAck = decodePacket(await waitForPacket());
+        if (eotAck.type !== 0xF0) throw new Error('Expected ACK after EOT');
+
+        const chunks = [];
+        while (true) {
+          const pkt = decodePacket(await waitForPacket());
+          if (pkt.type === 0x07) break;
+          if (pkt.type === 0x02) {
+            chunks.push(...pkt.payload);
+            await sendChunked(ACK_PACKET);
+          } else if (pkt.type === 0x08) {
+            await sendChunked(ACK_PACKET);
+            break;
+          }
+        }
+        await sendChunked(ETX_PACKET);
+        await waitForPacket();
+        return new Uint8Array(chunks);
+      }
+
+      function parseBcd(bytes) {
+        if (!bytes || bytes.length === 0) return null;
+        let val = 0;
+        for (let i = 0; i < bytes.length; i++) {
+          const b = bytes[i];
+          const hi = (b >> 4) & 0x0F;
+          const lo = b & 0x0F;
+          if (hi > 9 || lo > 9) return null;
+          val = val * 100 + hi * 10 + lo;
+        }
+        return val;
+      }
+
+      function parseQtyAmtSlot(payload, start, end) {
+        if (payload.length < end) return null;
+        const slot = payload.slice(start, end);
+        if (slot[0] === 0xFF) return null;
+        const qty = parseBcd(slot.slice(12, 17));
+        const amt = parseBcd(slot.slice(17, 22));
+        if (qty === null && amt === null) return null;
+        return { qty: qty ?? 0, amt: amt ?? 0 };
+      }
+
+      function parseAmtSlot(payload, start, end) {
+        if (payload.length < end) return null;
+        const slot = payload.slice(start, end);
+        if (slot[0] === 0xFF) return null;
+        return parseBcd(slot.slice(12, 17));
+      }
+
+      function parseSales0014(payload) {
+        return {
+          gross: parseQtyAmtSlot(payload, 0, 22),
+          net: parseQtyAmtSlot(payload, 22, 44),
+          cashInDrawer: parseAmtSlot(payload, 44, 61),
+          checksInDrawer: parseAmtSlot(payload, 78, 95),
+          creditInDrawer: parseAmtSlot(payload, 95, 112),
+          timestamp: Date.now()
+        };
+      }
+
+      function renderSales(data) {
+        lastUpdated.textContent = formatDateTime(data.timestamp);
+        const grossAmt = data.gross ? formatAmount(data.gross.amt) : '—';
+        const netAmt = data.net ? formatAmount(data.net.amt) : '—';
+        const cashAmt = formatAmount(data.cashInDrawer);
+        salesContainer.innerHTML = `
+          <div class="hero-amount">${grossAmt}</div>
+          <div class="metrics-grid">
+            <div class="metric-cell">
+              <span class="metric-label">Net Sales</span>
+              <span class="metric-value">${netAmt}</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Cash in Drawer</span>
+              <span class="metric-value">${cashAmt}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveReading(data) {
+        const list = loadHistory();
+        list.unshift(data);
+        if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch {
+          // Ignore storage quota errors
+        }
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const list = loadHistory();
+        if (!list.length) {
+          historyList.innerHTML = '<div class="empty-state">No saved readings yet.</div>';
+          return;
+        }
+        historyList.innerHTML = list.map((item) => {
+          const gross = item.gross ? formatAmount(item.gross.amt) : '—';
+          const cash = formatAmount(item.cashInDrawer);
+          const qty = item.gross ? `${item.gross.qty} items` : '';
+          return `
+            <div class="history-item">
+              <div>
+                <div class="history-main">${gross}</div>
+                <div class="history-date">${formatDateTime(item.timestamp)}</div>
+              </div>
+              <div class="history-sub">
+                <div>Drawer: <strong>${cash}</strong></div>
+                <div class="history-qty">${qty}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      btnConnect.addEventListener('click', async () => {
+        if (isBusy) return;
+        if (bleDevice && bleDevice.gatt.connected) {
+          disconnect();
+          clearAlert();
+          return;
+        }
+        await ensureConnected();
+      });
+
+      btnReadSales.addEventListener('click', async () => {
+        if (isBusy) return;
+        clearAlert();
+        setWorking(true);
+        try {
+          const ok = await ensureConnected();
+          if (!ok) return;
+          const payload = await runJob('0014');
+          const parsed = parseSales0014(payload);
+          renderSales(parsed);
+          saveReading(parsed);
+          showAlert('ok', 'Sales reading updated.');
+        } catch (err) {
+          handleBleError(err);
+        } finally {
+          setWorking(false);
+        }
+      });
+
+      btnSyncTime.addEventListener('click', async () => {
+        if (isBusy) return;
+        clearAlert();
+        setWorking(true);
+        try {
+          const ok = await ensureConnected();
+          if (!ok) return;
+          const now = new Date();
+          const p = (n) => String(n).padStart(2, '0');
+          const ascii = `${p(now.getFullYear() % 100)}${p(now.getMonth() + 1)}${p(now.getDate())}:${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}:`;
+          const bytes = new TextEncoder().encode(ascii);
+          await runJob('0001', bytes);
+          showAlert('ok', `Register clock synced to ${now.toLocaleTimeString()}.`);
+        } catch (err) {
+          handleBleError(err);
+        } finally {
+          setWorking(false);
+        }
+      });
+
+      btnClearHistory.addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        renderHistory();
+      });
+
+      checkBluetoothSupport();
+      renderHistory();
+      const existing = loadHistory();
+      if (existing.length > 0) {
+        renderSales(existing[0]);
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>

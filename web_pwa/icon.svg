@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0F172A"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#0A84FF" stroke-width="14"/>
+  <text x="256" y="235" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="112" fill="#F8FAFC">ECR</text>
+  <text x="256" y="340" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="54" fill="#38BDF8">CASIO</text>
+  <text x="256" y="405" text-anchor="middle" font-family="Arial, sans-serif" font-weight="600" font-size="32" fill="#94A3B8">BLE</text>
+</svg>

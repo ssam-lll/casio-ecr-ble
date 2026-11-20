@@ -1,0 +1,17 @@
+{
+  "messages": [
+    { "record": 1, "text": "_MAIN STREET STORE" },
+    { "record": 2, "text": "123 MARKET AVE" },
+    { "record": 3, "text": "TEL: 555-0100" },
+    { "record": 4, "text": "THANK YOU!" }
+  ],
+  "departments": [
+    { "record": 1, "name": "BEVERAGES", "price": 0, "tax": 1 },
+    { "record": 2, "name": "SNACKS", "price": 0, "tax": 1 }
+  ],
+  "plus": [
+    { "record": 1, "name": "COFFEE", "price": 350, "dept_link": 1 },
+    { "record": 2, "name": "WATER", "price": 200, "dept_link": 1 },
+    { "record": 3, "name": "SANDWICH", "price": 650, "dept_link": 2 }
+  ]
+}
