@@ -4,7 +4,7 @@ Open-source replacement for the discontinued **CASIO ECR+** app (`jp.co.casio.ex
 
 ## Features
 
-- **Python CLI (`casio_ecr_ble.py`)**:
+- **Python CLI (`casio_ecr_ble.py` / `casio_ecr_ble`)**:
   - `scan`: Discover nearby Casio Connected ECRs advertising GATT service `0179bbd0-5351-48b5-bf6d-2167639bc867`.
   - `backup`: Download the full `0092:` `FileAll` memory image (`.bin`) and export editable `config.json` (receipt messages, departments, PLUs).
   - `export`: Extract `config.json` offline from an existing `.bin` backup.
@@ -17,6 +17,13 @@ Open-source replacement for the discontinued **CASIO ECR+** app (`jp.co.casio.ex
   - Read live sales (`0014`), sync the register clock (`0001`), and keep local reading history in `localStorage`.
 - **Wire Protocol Spec (`docs/PROTOCOL.md`)**:
   - Documented GATT UUIDs, 57-byte chunking, packet framing & LRC, `0xFD`/`0xFE` RLE compression, `FileAll` schemas, and the `EOT (0x08)` command-phase terminator required for `0092:` writes.
+
+## Tested Hardware & Compatibility
+
+- **Verified on real hardware**:
+  - **Casio SR-S720** (`EY201` / `5150AAVFAB` / `ML7125-002-001`) — `scan`, `backup` (`0092:` read), `apply` (`0092:` write + read-back verification), `set-time` (`0001`), and `sales` (`0014`) have been tested end-to-end against a physical register.
+- **Same-manual / protocol-compatible models (not yet live-tested in this repo)**:
+  - **Casio PCR-T276**, **SM-T277**, and **SR-S820** share the same Casio Connected ECR BLE protocol family and manual, but have not yet been live-tested in this repository. Always take a `backup` before writing `0092:` to an untested model.
 
 ## Safety Notes
 
@@ -49,6 +56,14 @@ python casio_ecr_ble.py sales
 python casio_ecr_ble.py --addr XX:XX:XX:XX:XX:XX sales
 ```
 
+## Testing
+
+Run the unit test suite (no physical ECR required):
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Web PWA
 
 Serve `web_pwa/` over HTTPS (or `http://localhost` for local testing) and open it in Google Chrome or Microsoft Edge:
@@ -63,7 +78,20 @@ python -m http.server 8080 --directory web_pwa
 
 ```text
 casio-ecr-ble/
-├── casio_ecr_ble.py          # Python BLE CLI
+├── casio_ecr_ble/
+│   ├── __init__.py           # Package exports
+│   ├── binary.py             # FileAll / RLE / BCD / string / 0014 parsers
+│   ├── cli.py                # CLI subcommands and argument parser
+│   ├── exceptions.py         # Custom exception hierarchy
+│   ├── protocol.py           # Packet framing, LRC, and CasioRxAssembler
+│   └── transport.py          # bleak BLE discovery and GATT transfers
+├── casio_ecr_ble.py          # Thin CLI entry-point wrapper
+├── tests/
+│   ├── test_binary.py        # RLE, BCD, strings, FileAll, and 0014 tests
+│   └── test_protocol.py      # LRC, framing, assembler, and apply verification tests
+├── .github/
+│   └── workflows/
+│       └── ci.yml            # GitHub Actions unittest matrix (3.10–3.12)
 ├── docs/
 │   └── PROTOCOL.md           # Verified wire-level protocol spec
 ├── examples/
